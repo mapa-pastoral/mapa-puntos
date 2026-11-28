@@ -55,6 +55,18 @@
       <label for="sede">Sede</label>
       <select id="sede" required></select>
 
+      <div class="fila">
+        <div>
+          <label for="territorio">Territorio</label>
+          <select id="territorio"></select>
+        </div>
+        <div>
+          <label for="sector">Sector</label>
+          <select id="sector"></select>
+        </div>
+      </div>
+      <p class="ayuda">Elige "-" si la comunidad aún no tiene territorio o sector asignado.</p>
+
       <label>Ubicación de la comunidad</label>
       <p class="ayuda">Toca el mapa para marcar el punto, arrastra el marcador para ajustarlo, o usa tu ubicación actual (si estás en la comunidad).</p>
       <button type="button" id="btn-ubic">📍 Usar mi ubicación actual</button>
@@ -133,7 +145,7 @@ async function cargarMias() {
           el("strong", { textContent: f.nombre }),
           el("span", { className: "badge " + (aprobado ? "ok" : "pend"), textContent: aprobado ? "Aprobado" : "Pendiente de aprobación" })),
         el("div", { textContent: f.dia + ", " + hora12(f.hora) + " · " + f.sede }),
-        el("div", { className: "ayuda", textContent: "Encargado: " + f.encargado }),
+        el("div", { className: "ayuda", textContent: "Encargado: " + f.encargado + " · Territorio: " + (f.territorio || "-") + " · Sector: " + (f.sector || "-") }),
         el("div", { className: "acciones" },
           el("button", { type: "button", className: "peligro", textContent: "Eliminar", onclick: () => eliminarMia(f) }))));
     });
@@ -190,6 +202,7 @@ $("f").addEventListener("submit", async ev => {
   const datos = {
     nombre: $("nombre").value.trim(), dia: $("dia").value, hora: $("hora").value,
     encargado: $("encargado").value.trim(), sede: $("sede").value,
+    territorio: $("territorio").value, sector: $("sector").value,
     lat: v ? v.lat : NaN, lng: v ? v.lng : NaN
   };
   const error = validar(datos, cfg);
@@ -217,6 +230,8 @@ $("f").addEventListener("submit", async ev => {
   catch (e) { mostrar($("msg-sesion"), "error", "No se pudo conectar con el servidor. Intenta más tarde."); return; }
   llenarSelect($("dia"), cfg.dias, "Selecciona el día");
   llenarSelect($("sede"), cfg.sedes, "Selecciona la sede");
+  llenarLista($("territorio"), cfg.territorios || LISTA_NUM);
+  llenarLista($("sector"), cfg.sectores || LISTA_NUM);
   iniciarGoogle("btn-google", alSesion).catch(e => mostrar($("msg-sesion"), "error", e.message));
 })();
 </script>

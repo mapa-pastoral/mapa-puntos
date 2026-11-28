@@ -156,7 +156,7 @@ fetch(API_URL + "?action=publico", { cache: "no-store" })
       const id = slug(p.nombre);
       const m = L.marker([lat, lng], { icon: icono(t) }).addTo(map).bindPopup(
         `<b>${esc(p.nombre)}</b><br>${t.emoji} ${esc(p.sede)}<br>Reunión: ${esc(p.dia)}, ${esc(hora12(p.hora))}<br>` +
-        `Encargado: ${esc(p.encargado)}<br>${d.toFixed(1)} km del centro<br>` +
+        `Encargado: ${esc(p.encargado)}<br>Territorio: ${esc(p.territorio || "-")} · Sector: ${esc(p.sector || "-")}<br>${d.toFixed(1)} km del centro<br>` +
         `<a href="https://www.google.com/maps/dir/?api=1&amp;destination=${lat},${lng}&amp;travelmode=driving" target="_blank" rel="noopener" data-ev="llegar-maps/${id}" data-t="Cómo llegar (Google Maps): ${esc(p.nombre)}">🚗 Cómo llegar</a> · ` +
         `<a href="https://waze.com/ul?ll=${lat},${lng}&amp;navigate=yes" target="_blank" rel="noopener" data-ev="llegar-waze/${id}" data-t="Cómo llegar (Waze): ${esc(p.nombre)}">Waze</a>`);
       m.on("popupopen", () => evento("punto/" + id, "Punto consultado: " + p.nombre));
@@ -250,8 +250,8 @@ contarVisitas();
 
 // ===== Versión de la página =====
 // Sube VERSION cada vez que cambies el archivo. La fecha y hora se leen solas del servidor.
-const VERSION = "v1.6";
-const FECHA_RESPALDO = "2026-11-28 13:07"; // hora de El Salvador cuando se generó este archivo
+const VERSION = "v1.7";
+const FECHA_RESPALDO = "2026-11-28 13:21"; // hora de El Salvador cuando se generó este archivo
 function fechaPublicacion() {
   const lm = new Date(document.lastModified);
   // Si el servidor no envía fecha, el navegador devuelve "ahora": en ese caso se usa la de respaldo

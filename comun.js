@@ -88,6 +88,13 @@ async function cargarConfig() {
 function mostrar(m, tipo, texto) { m.className = "msg " + tipo; m.textContent = texto; }
 function limpiarMsg(m) { m.className = "msg"; m.textContent = ""; }
 
+const LISTA_NUM = ["-", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+// Lista sin opción vacía: el primer valor ("-") queda seleccionado por defecto
+function llenarLista(sel, valores) {
+  sel.textContent = "";
+  valores.forEach(v => sel.append(el("option", { value: v, textContent: v })));
+}
+
 function llenarSelect(sel, valores, textoInicial) {
   sel.textContent = "";
   sel.append(el("option", { value: "", textContent: textoInicial }));
@@ -116,6 +123,8 @@ function validar(d, cfg) {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.hora || "")) return "Selecciona la hora de reunión.";
   if (e.length < 3 || e.length > 80) return "El nombre del Hno Encargado debe tener entre 3 y 80 caracteres.";
   if (!cfg.sedes.includes(d.sede)) return "Selecciona la sede.";
+  if (!(cfg.territorios || LISTA_NUM).includes(d.territorio)) return "Selecciona el territorio.";
+  if (!(cfg.sectores || LISTA_NUM).includes(d.sector)) return "Selecciona el sector.";
   if (typeof d.lat !== "number" || typeof d.lng !== "number" || isNaN(d.lat) || isNaN(d.lng)) return "Selecciona la ubicación en el mapa.";
   if (distanciaKm(cfg.centro, [d.lat, d.lng]) > cfg.radioKm) return "La ubicación debe estar dentro de " + cfg.radioKm + " km del centro.";
   return null;

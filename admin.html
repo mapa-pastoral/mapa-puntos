@@ -55,6 +55,10 @@
     <input id="e-encargado" maxlength="80" autocomplete="off">
     <label for="e-sede">Sede</label>
     <select id="e-sede"></select>
+    <div class="fila">
+      <div><label for="e-territorio">Territorio</label><select id="e-territorio"></select></div>
+      <div><label for="e-sector">Sector</label><select id="e-sector"></select></div>
+    </div>
     <label for="e-aprobado">Estado</label>
     <select id="e-aprobado"><option value="Pendiente">Pendiente</option><option value="Sí">Aprobado</option></select>
     <label>Ubicación</label>
@@ -135,7 +139,7 @@ function pintar() {
         el("strong", { textContent: f.nombre }),
         el("span", { className: "badge " + (aprobado ? "ok" : "pend"), textContent: aprobado ? "Aprobado" : "Pendiente" })),
       el("div", { textContent: f.dia + " " + f.hora + " · " + f.sede }),
-      el("div", { className: "ayuda", textContent: "Encargado: " + f.encargado }),
+      el("div", { className: "ayuda", textContent: "Encargado: " + f.encargado + " · Territorio: " + (f.territorio || "-") + " · Sector: " + (f.sector || "-") }),
       el("div", { className: "ayuda", textContent: "Correo: " + f.correo + " · Modificado: " + f.modificado }),
       acciones));
   });
@@ -144,7 +148,7 @@ function pintar() {
 async function guardarFila(d, destino) {
   await api("admin_guardar", {
     id: d.id, nombre: d.nombre, dia: d.dia, hora: d.hora, encargado: d.encargado,
-    sede: d.sede, lat: d.lat, lng: d.lng, aprobado: d.aprobado
+    sede: d.sede, territorio: d.territorio || "-", sector: d.sector || "-", lat: d.lat, lng: d.lng, aprobado: d.aprobado
   });
 }
 
@@ -166,6 +170,7 @@ function abrirEdicion(f) {
   limpiarMsg($("msg-edit"));
   $("e-nombre").value = f.nombre; $("e-dia").value = f.dia; $("e-hora").value = f.hora;
   $("e-encargado").value = f.encargado; $("e-sede").value = f.sede;
+  $("e-territorio").value = f.territorio || "-"; $("e-sector").value = f.sector || "-";
   $("e-aprobado").value = f.aprobado === "Sí" ? "Sí" : "Pendiente";
   $("dlg").showModal();
   if (!selector) {
@@ -191,6 +196,7 @@ $("f-edit").addEventListener("submit", async ev => {
   const d = {
     id: editando.id, nombre: $("e-nombre").value.trim(), dia: $("e-dia").value, hora: $("e-hora").value,
     encargado: $("e-encargado").value.trim(), sede: $("e-sede").value, aprobado: $("e-aprobado").value,
+    territorio: $("e-territorio").value, sector: $("e-sector").value,
     lat: v ? v.lat : NaN, lng: v ? v.lng : NaN
   };
   const error = validar(d, cfg);
@@ -214,6 +220,8 @@ $("salir").addEventListener("click", () => { cerrarSesion(); filas = []; mostrar
   llenarSelect($("f-sede"), cfg.sedes, "Todas las sedes");
   llenarSelect($("e-dia"), cfg.dias, "Selecciona el día");
   llenarSelect($("e-sede"), cfg.sedes, "Selecciona la sede");
+  llenarLista($("e-territorio"), cfg.territorios || LISTA_NUM);
+  llenarLista($("e-sector"), cfg.sectores || LISTA_NUM);
   iniciarGoogle("btn-google", alSesion).catch(e => mostrar($("msg-sesion"), "error", e.message));
 })();
 </script>
