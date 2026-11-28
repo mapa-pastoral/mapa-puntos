@@ -7,7 +7,7 @@
 <title>Administración · Mapa Pastoral de Comunidades</title>
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
-<link rel="stylesheet" href="comun.css?v=2.0">
+<link rel="stylesheet" href="comun.css?v=2.1">
 </head>
 <body>
 <header class="sitio">
@@ -97,7 +97,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="comun.js?v=2.0"></script>
+<script src="comun.js?v=2.1"></script>
 <script>
 let cfg = null, filas = [], sols = [], selector = null, editando = null, solActual = null;
 
@@ -324,6 +324,7 @@ $("salir").addEventListener("click", () => { cerrarSesion(); filas = []; sols = 
 (async function iniciar() {
   try { cfg = await cargarConfig(); }
   catch (e) { mostrar($("msg-sesion"), "error", "No se pudo conectar con el servidor. Intenta más tarde."); return; }
+  $("version").textContent += " · servicio " + (cfg.version || "desactualizado");
   llenarSelect($("f-sede"), cfg.sedes, "Todas las sedes");
   llenarSelect($("e-dia"), cfg.dias, "Selecciona el día");
   llenarSelect($("e-sede"), cfg.sedes, "Selecciona la sede");

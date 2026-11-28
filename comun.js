@@ -1,6 +1,6 @@
 "use strict";
 // ===== Configuración (valores públicos, no son secretos) =====
-const API_URL = "https://script.google.com/macros/s/AKfycbwWNj1q_KVxDD9g4_7rBAvGFV3nFSo_rXbGkwkgkROsSyz3vIdD7TY683hmesyx9aC1/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbxChejVZqG9ckklCX-qmAVWWDBXaQ-7m0o40PEo_jCLIgD6LdMdFedz1bUiGaktF2PP/exec";
 const CLIENT_ID = "291690934611-2arg572j64im74ev4gnrii43jdt9t9s5.apps.googleusercontent.com";
 
 const Auth = { token: null, email: "", nombre: "" };
@@ -183,8 +183,8 @@ function textoUbicacion(v, precision, cfg) {
 
 // ===== Versión de la página (igual que en el mapa) =====
 // Sube VERSION_SITIO cada vez que cambies estos archivos. La fecha y hora se leen solas del servidor.
-const VERSION_SITIO = "v2.0";
-const FECHA_RESPALDO_SITIO = "2026-11-28 14:20"; // hora de El Salvador cuando se generó este archivo
+const VERSION_SITIO = "v2.1";
+const FECHA_RESPALDO_SITIO = "2026-11-28 14:31"; // hora de El Salvador cuando se generó este archivo
 function fechaPublicacion() {
   const lm = new Date(document.lastModified);
   // Si el servidor no envía fecha, el navegador devuelve "ahora": en ese caso se usa la de respaldo
