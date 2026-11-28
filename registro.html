@@ -26,6 +26,14 @@
   <section id="paso-form" hidden>
     <p class="sesion">Sesión: <strong id="quien"></strong> <button type="button" id="salir" class="enlace">Cerrar sesión</button></p>
 
+    <div id="msg-mis" class="msg" role="status"></div>
+    <section id="mis" hidden>
+      <h2>Mis comunidades registradas</h2>
+      <p class="ayuda">Estas son las comunidades registradas con tu correo. Si necesitas cambiar algo, elimínala y vuelve a registrarla más abajo.</p>
+      <div id="mis-lista"></div>
+    </section>
+
+    <h2>Registrar una comunidad nueva</h2>
     <form id="f" novalidate>
       <label for="nombre">Nombre de la comunidad</label>
       <input id="nombre" maxlength="80" autocomplete="off" required>
@@ -106,11 +114,53 @@ function mostrarForm() {
     selector.limpiar();
   }
   setTimeout(() => selector.mapa.invalidateSize(), 100);
+  limpiarMsg($("msg-mis"));
+  cargarMias();
+}
+
+async function cargarMias() {
+  const mm = $("msg-mis");
+  try {
+    const res = await api("mis_listar");
+    const filas = (res.filas || []).slice().sort((a, b) => String(b.modificado).localeCompare(String(a.modificado)));
+    const cont = $("mis-lista");
+    cont.textContent = "";
+    $("mis").hidden = filas.length === 0;
+    filas.forEach(f => {
+      const aprobado = f.aprobado === "Sí";
+      cont.append(el("div", { className: "tarjeta" },
+        el("div", { className: "fila" },
+          el("strong", { textContent: f.nombre }),
+          el("span", { className: "badge " + (aprobado ? "ok" : "pend"), textContent: aprobado ? "Aprobado" : "Pendiente de aprobación" })),
+        el("div", { textContent: f.dia + ", " + hora12(f.hora) + " · " + f.sede }),
+        el("div", { className: "ayuda", textContent: "Encargado: " + f.encargado }),
+        el("div", { className: "acciones" },
+          el("button", { type: "button", className: "peligro", textContent: "Eliminar", onclick: () => eliminarMia(f) }))));
+    });
+  } catch (e) {
+    if (e.sesion) { cerrarSesion(); mostrarLogin("Tu sesión venció. Inicia sesión de nuevo."); }
+    else mostrar(mm, "error", e.message);
+  }
+}
+
+async function eliminarMia(f) {
+  if (!confirm("¿Eliminar la comunidad \"" + f.nombre + "\"? Dejará de aparecer en el mapa y podrás registrarla de nuevo.")) return;
+  limpiarMsg($("msg-mis"));
+  try {
+    await api("mis_borrar", { id: f.id });
+    await cargarMias();
+    mostrar($("msg-mis"), "ok", "Eliminada: " + f.nombre);
+    actualizarBoton();
+  } catch (e) {
+    if (e.sesion) { cerrarSesion(); mostrarLogin("Tu sesión venció. Inicia sesión de nuevo."); }
+    else mostrar($("msg-mis"), "error", e.message);
+  }
 }
 
 function mostrarLogin(texto) {
   $("paso-form").hidden = true;
   $("paso-sesion").hidden = false;
+  $("mis").hidden = true;
   if (texto) mostrar($("msg-sesion"), "error", texto);
 }
 
@@ -153,6 +203,7 @@ $("f").addEventListener("submit", async ev => {
     $("f").reset();
     selector.limpiar();
     actualizarBoton();
+    cargarMias();
   } catch (e) {
     if (e.sesion) { cerrarSesion(); mostrarLogin("Tu sesión venció. Inicia sesión de nuevo y vuelve a enviar."); }
     else mostrar(m, "error", e.message);

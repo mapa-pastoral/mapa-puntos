@@ -94,6 +94,13 @@ function llenarSelect(sel, valores, textoInicial) {
   valores.forEach(v => sel.append(el("option", { value: v, textContent: v })));
 }
 
+function hora12(h) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(h || "").trim());
+  if (!m) return String(h || "");
+  const hh = parseInt(m[1], 10);
+  return (hh % 12 || 12) + ":" + m[2] + (hh >= 12 ? " p. m." : " a. m.");
+}
+
 function distanciaKm(a, b) {
   const R = 6371, rad = Math.PI / 180;
   const dLat = (b[0] - a[0]) * rad, dLng = (b[1] - a[1]) * rad;
