@@ -288,6 +288,7 @@ function pintarSol() {
         el("span", { className: "badge " + (pendiente ? "pend" : s.estado === "Atendida" ? "ok" : ""), textContent: s.estado })),
       el("div", { textContent: "Motivo: " + s.motivo }),
       el("div", { className: "ayuda", textContent: "Solicitante: " + s.solicitante + " · Fecha: " + s.fecha + (s.resuelta ? " · Resuelta: " + s.resuelta : "") }),
+      el("div", { className: "ayuda", textContent: "Aviso por correo: " + (s.aviso || "sin registro") }),
       c ? el("div", { className: "ayuda", textContent: "Ahora: " + c.dia + " " + hora12(c.hora) + " · " + c.sede + " · Encargado: " + c.encargado + " · Correo registrado: " + c.correo })
         : el("div", { className: "ayuda", textContent: "La comunidad ya no existe." }),
       acciones));
