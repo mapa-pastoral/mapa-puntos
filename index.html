@@ -7,7 +7,12 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   html, body { height: 100%; margin: 0; font-family: system-ui, sans-serif; }
-  #map { height: 100%; }
+  body { display: flex; flex-direction: column; }
+  #cabecera { background: #fff; color: #222; padding: 8px 14px; border-bottom: 1px solid #d0d7de; }
+  #cabecera h1 { font-size: 1.05rem; margin: 0; }
+  #cabecera p { font-size: .85rem; margin: 2px 0 0; color: #444; line-height: 1.35; }
+  #cabecera a { color: #0b5cad; }
+  #map { flex: 1 1 auto; min-height: 0; }
   #estado {
     position: absolute; z-index: 1000; left: 50%; bottom: 24px; transform: translateX(-50%);
     background: #fff; color: #222; padding: 8px 14px; border-radius: 8px;
@@ -43,6 +48,11 @@
 </style>
 </head>
 <body>
+<header id="cabecera">
+  <h1>Mapa Pastoral de Comunidades</h1>
+  <p>Consulta la ubicación, el día y la hora de reunión de las comunidades y cómo llegar a ellas.
+     <a href="privacidad.html">Política de privacidad</a></p>
+</header>
 <div id="map"></div>
 <div id="estado" role="status"></div>
 
@@ -230,8 +240,8 @@ contarVisitas();
 
 // ===== Versión de la página =====
 // Sube VERSION cada vez que cambies el archivo. La fecha y hora se leen solas del servidor.
-const VERSION = "v1.3";
-const FECHA_RESPALDO = "2026-11-27 15:13"; // hora de El Salvador cuando se generó este archivo
+const VERSION = "v1.4";
+const FECHA_RESPALDO = "2026-11-28 12:19"; // hora de El Salvador cuando se generó este archivo
 function fechaPublicacion() {
   const lm = new Date(document.lastModified);
   // Si el servidor no envía fecha, el navegador devuelve "ahora": en ese caso se usa la de respaldo
