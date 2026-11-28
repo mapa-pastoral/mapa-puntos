@@ -178,3 +178,25 @@ function textoUbicacion(v, precision, cfg) {
   if (precision && precision > 300) return { texto: t + " · Ubicación poco precisa: ajusta el marcador tocando el mapa.", tipo: "aviso" };
   return { texto: t, tipo: "" };
 }
+
+
+// ===== Versión de la página (igual que en el mapa) =====
+// Sube VERSION_SITIO cada vez que cambies estos archivos. La fecha y hora se leen solas del servidor.
+const VERSION_SITIO = "v1.8";
+const FECHA_RESPALDO_SITIO = "2026-11-28 13:33"; // hora de El Salvador cuando se generó este archivo
+function fechaPublicacion() {
+  const lm = new Date(document.lastModified);
+  // Si el servidor no envía fecha, el navegador devuelve "ahora": en ese caso se usa la de respaldo
+  const sinDato = isNaN(lm) || Math.abs(Date.now() - lm.getTime()) < 3000;
+  if (sinDato) return FECHA_RESPALDO_SITIO + " (aprox.)";
+  try {
+    return new Intl.DateTimeFormat("es", {
+      timeZone: "America/El_Salvador", day: "2-digit", month: "2-digit", year: "numeric",
+      hour: "2-digit", minute: "2-digit", hour12: false
+    }).format(lm);
+  } catch (e) { return lm.toLocaleString(); }
+}
+(function mostrarVersion() {
+  const e = document.getElementById("version");
+  if (e) { e.textContent = VERSION_SITIO + " · " + fechaPublicacion(); e.title = "Versión y fecha de la última publicación"; }
+})();
