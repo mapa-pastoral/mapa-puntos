@@ -88,6 +88,7 @@ async function cargarConfig() {
 function mostrar(m, tipo, texto) { m.className = "msg " + tipo; m.textContent = texto; }
 function limpiarMsg(m) { m.className = "msg"; m.textContent = ""; }
 
+const ES_GMAIL = /^[^\s@]+@gmail\.com$/i;
 const LISTA_NUM = ["-", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 // Lista sin opción vacía: el primer valor ("-") queda seleccionado por defecto
 function llenarLista(sel, valores) {
@@ -182,8 +183,8 @@ function textoUbicacion(v, precision, cfg) {
 
 // ===== Versión de la página (igual que en el mapa) =====
 // Sube VERSION_SITIO cada vez que cambies estos archivos. La fecha y hora se leen solas del servidor.
-const VERSION_SITIO = "v1.9";
-const FECHA_RESPALDO_SITIO = "2026-11-28 13:51"; // hora de El Salvador cuando se generó este archivo
+const VERSION_SITIO = "v2.0";
+const FECHA_RESPALDO_SITIO = "2026-11-28 14:20"; // hora de El Salvador cuando se generó este archivo
 function fechaPublicacion() {
   const lm = new Date(document.lastModified);
   // Si el servidor no envía fecha, el navegador devuelve "ahora": en ese caso se usa la de respaldo

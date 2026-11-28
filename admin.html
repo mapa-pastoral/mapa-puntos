@@ -7,7 +7,7 @@
 <title>Administración · Mapa Pastoral de Comunidades</title>
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
-<link rel="stylesheet" href="comun.css">
+<link rel="stylesheet" href="comun.css?v=2.0">
 </head>
 <body>
 <header class="sitio">
@@ -26,19 +26,38 @@
 
   <section id="panel" hidden>
     <p class="sesion">Administrador: <strong id="quien"></strong> <button type="button" id="salir" class="enlace">Cerrar sesión</button></p>
-    <div class="fila">
-      <select id="f-estado" aria-label="Estado">
-        <option value="pend">Pendientes</option>
-        <option value="ok">Aprobados</option>
-        <option value="todos">Todos</option>
-      </select>
-      <select id="f-sede" aria-label="Sede"></select>
-      <input id="f-texto" type="search" placeholder="Buscar nombre, encargado o correo" aria-label="Buscar">
-      <button type="button" id="actualizar">Actualizar</button>
+    <div class="pestanas" role="tablist">
+      <button type="button" id="tab-com" class="activa" role="tab">Comunidades</button>
+      <button type="button" id="tab-sol" role="tab">Solicitudes <span id="n-sol"></span></button>
     </div>
-    <p id="contador" class="ayuda"></p>
     <div id="msg" class="msg" role="status"></div>
-    <div id="lista"></div>
+
+    <div id="vista-com">
+      <div class="fila">
+        <select id="f-estado" aria-label="Estado">
+          <option value="pend">Pendientes</option>
+          <option value="ok">Aprobados</option>
+          <option value="todos">Todos</option>
+        </select>
+        <select id="f-sede" aria-label="Sede"></select>
+        <input id="f-texto" type="search" placeholder="Buscar nombre, encargado o correo" aria-label="Buscar">
+        <button type="button" id="actualizar">Actualizar</button>
+      </div>
+      <p id="contador" class="ayuda"></p>
+      <div id="lista"></div>
+    </div>
+
+    <div id="vista-sol" hidden>
+      <div class="fila">
+        <select id="s-estado" aria-label="Estado de las solicitudes">
+          <option value="pend">Pendientes</option>
+          <option value="todas">Todas</option>
+        </select>
+        <button type="button" id="s-actualizar">Actualizar</button>
+      </div>
+      <p id="s-contador" class="ayuda"></p>
+      <div id="s-lista"></div>
+    </div>
   </section>
 </main>
 <footer class="pie-version" id="version"></footer>
@@ -54,6 +73,9 @@
     </div>
     <label for="e-encargado">Hno Encargado</label>
     <input id="e-encargado" maxlength="80" autocomplete="off">
+    <label for="e-correo">Correo ligado a la comunidad (Gmail)</label>
+    <input id="e-correo" type="email" autocomplete="off">
+    <button type="button" id="e-usar-sol" class="enlace" hidden></button>
     <label for="e-sede">Sede</label>
     <select id="e-sede"></select>
     <div class="fila">
@@ -75,9 +97,9 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="comun.js"></script>
+<script src="comun.js?v=2.0"></script>
 <script>
-let cfg = null, filas = [], selector = null, editando = null;
+let cfg = null, filas = [], sols = [], selector = null, editando = null, solActual = null;
 
 function mostrarLogin(texto) {
   $("panel").hidden = true;
@@ -101,7 +123,7 @@ async function alSesion() {
     $("paso-sesion").hidden = true;
     $("panel").hidden = false;
     $("quien").textContent = r.email;
-    cargar();
+    recargar();
   } catch (e) { manejarError(e, $("msg-sesion")); }
 }
 
@@ -109,6 +131,15 @@ async function cargar() {
   limpiarMsg($("msg"));
   try { const r = await api("admin_listar"); filas = r.filas || []; pintar(); }
   catch (e) { manejarError(e); }
+}
+
+function recargar() { return Promise.all([cargar(), cargarSol()]); }
+
+function cambiarVista(v) {
+  $("vista-com").hidden = v !== "com";
+  $("vista-sol").hidden = v !== "sol";
+  $("tab-com").classList.toggle("activa", v === "com");
+  $("tab-sol").classList.toggle("activa", v === "sol");
 }
 
 function pintar() {
@@ -148,26 +179,30 @@ function pintar() {
 
 async function guardarFila(d, destino) {
   await api("admin_guardar", {
-    id: d.id, nombre: d.nombre, dia: d.dia, hora: d.hora, encargado: d.encargado,
+    id: d.id, correo: d.correo, nombre: d.nombre, dia: d.dia, hora: d.hora, encargado: d.encargado,
     sede: d.sede, territorio: d.territorio || "-", sector: d.sector || "-", lat: d.lat, lng: d.lng, aprobado: d.aprobado
   });
 }
 
 async function aprobar(f) {
   limpiarMsg($("msg"));
-  try { await guardarFila(Object.assign({}, f, { aprobado: "Sí" })); await cargar(); mostrar($("msg"), "ok", "Aprobado: " + f.nombre); }
+  try { await guardarFila(Object.assign({}, f, { aprobado: "Sí" })); await recargar(); mostrar($("msg"), "ok", "Aprobado: " + f.nombre); }
   catch (e) { manejarError(e); }
 }
 
 async function borrar(f) {
   if (!confirm("¿Borrar \"" + f.nombre + "\"? Esta acción no se puede deshacer.")) return;
   limpiarMsg($("msg"));
-  try { await api("admin_borrar", { id: f.id }); await cargar(); mostrar($("msg"), "ok", "Borrado: " + f.nombre); }
+  try { await api("admin_borrar", { id: f.id }); await recargar(); mostrar($("msg"), "ok", "Borrado: " + f.nombre); }
   catch (e) { manejarError(e); }
 }
 
-function abrirEdicion(f) {
+function abrirEdicion(f, sol) {
   editando = f;
+  solActual = sol || null;
+  $("e-correo").value = f.correo || "";
+  $("e-usar-sol").hidden = !sol;
+  if (sol) $("e-usar-sol").textContent = "Poner el correo del solicitante (" + sol.solicitante + ")";
   limpiarMsg($("msg-edit"));
   $("e-nombre").value = f.nombre; $("e-dia").value = f.dia; $("e-hora").value = f.hora;
   $("e-encargado").value = f.encargado; $("e-sede").value = f.sede;
@@ -188,32 +223,103 @@ function abrirEdicion(f) {
   }, 150);
 }
 
-$("e-cancelar").addEventListener("click", () => $("dlg").close());
+$("e-cancelar").addEventListener("click", () => { solActual = null; $("dlg").close(); });
+$("e-usar-sol").addEventListener("click", () => { if (solActual) $("e-correo").value = solActual.solicitante; });
 $("f-edit").addEventListener("submit", async ev => {
   ev.preventDefault();
   const m = $("msg-edit");
   limpiarMsg(m);
   const v = selector.valor();
   const d = {
-    id: editando.id, nombre: $("e-nombre").value.trim(), dia: $("e-dia").value, hora: $("e-hora").value,
+    id: editando.id, correo: $("e-correo").value.trim().toLowerCase(), nombre: $("e-nombre").value.trim(), dia: $("e-dia").value, hora: $("e-hora").value,
     encargado: $("e-encargado").value.trim(), sede: $("e-sede").value, aprobado: $("e-aprobado").value,
     territorio: $("e-territorio").value, sector: $("e-sector").value,
     lat: v ? v.lat : NaN, lng: v ? v.lng : NaN
   };
+  if (!ES_GMAIL.test(d.correo)) { mostrar(m, "error", "El correo debe ser una cuenta @gmail.com válida."); return; }
   const error = validar(d, cfg);
   if (error) { mostrar(m, "error", error); return; }
   const b = $("e-guardar");
   b.disabled = true;
-  try { await guardarFila(d); $("dlg").close(); await cargar(); mostrar($("msg"), "ok", "Cambios guardados: " + d.nombre); }
+  try {
+    await guardarFila(d);
+    let extra = "";
+    if (solActual) {
+      try { await api("admin_resolver", { id: solActual.id, estado: "Atendida" }); extra = " La solicitud quedó atendida."; }
+      catch (e2) { extra = " (No se pudo marcar la solicitud como atendida: hazlo desde la pestaña Solicitudes.)"; }
+      solActual = null;
+    }
+    $("dlg").close(); await recargar(); mostrar($("msg"), "ok", "Cambios guardados: " + d.nombre + "." + extra);
+  }
   catch (e) {
     if (e.sesion) { $("dlg").close(); manejarError(e); } else mostrar(m, "error", e.message);
   } finally { b.disabled = false; }
 });
 
+async function cargarSol() {
+  try { const r = await api("admin_solicitudes"); sols = r.filas || []; pintarSol(); }
+  catch (e) { manejarError(e); }
+}
+
+function pintarSol() {
+  const est = $("s-estado").value;
+  const pend = sols.filter(s => s.estado === "Pendiente").length;
+  $("n-sol").textContent = pend ? "(" + pend + ")" : "";
+  const lista = sols.filter(s => est === "todas" || s.estado === "Pendiente")
+    .sort((x, y) => String(y.fecha).localeCompare(String(x.fecha)));
+  $("s-contador").textContent = "Pendientes: " + pend + " · Total: " + sols.length + " · Mostrando: " + lista.length;
+  const cont = $("s-lista");
+  cont.textContent = "";
+  if (!lista.length) { cont.append(el("p", { className: "ayuda", textContent: "No hay solicitudes con este filtro." })); return; }
+  lista.forEach(s => {
+    const c = s.comunidad, pendiente = s.estado === "Pendiente";
+    const acciones = el("div", { className: "acciones" });
+    if (pendiente) {
+      if (c && s.tipo === "Modificar") acciones.append(el("button", { type: "button", className: "principal", textContent: "Editar comunidad", onclick: () => abrirEdicion(c, s) }));
+      if (c && s.tipo === "Eliminar") acciones.append(el("button", { type: "button", className: "peligro", textContent: "Eliminar comunidad", onclick: () => eliminarPorSol(s) }));
+      acciones.append(
+        el("button", { type: "button", textContent: "Marcar atendida", onclick: () => resolverSol(s, "Atendida") }),
+        el("button", { type: "button", textContent: "Rechazar", onclick: () => resolverSol(s, "Rechazada") }));
+    }
+    if (c) acciones.append(el("a", { href: "https://www.google.com/maps?q=" + encodeURIComponent(c.lat + "," + c.lng), target: "_blank", rel: "noopener", textContent: "Ver en mapa" }));
+    cont.append(el("div", { className: "tarjeta" },
+      el("div", { className: "fila" },
+        el("strong", { textContent: s.tipo + " · " + s.comunidad_nombre }),
+        el("span", { className: "badge " + (pendiente ? "pend" : s.estado === "Atendida" ? "ok" : ""), textContent: s.estado })),
+      el("div", { textContent: "Motivo: " + s.motivo }),
+      el("div", { className: "ayuda", textContent: "Solicitante: " + s.solicitante + " · Fecha: " + s.fecha + (s.resuelta ? " · Resuelta: " + s.resuelta : "") }),
+      c ? el("div", { className: "ayuda", textContent: "Ahora: " + c.dia + " " + hora12(c.hora) + " · " + c.sede + " · Encargado: " + c.encargado + " · Correo registrado: " + c.correo })
+        : el("div", { className: "ayuda", textContent: "La comunidad ya no existe." }),
+      acciones));
+  });
+}
+
+async function resolverSol(s, estado) {
+  limpiarMsg($("msg"));
+  try { await api("admin_resolver", { id: s.id, estado: estado }); await cargarSol(); mostrar($("msg"), "ok", "Solicitud " + estado.toLowerCase() + ": " + s.comunidad_nombre); }
+  catch (e) { manejarError(e); }
+}
+
+async function eliminarPorSol(s) {
+  if (!confirm("¿Eliminar la comunidad \"" + s.comunidad_nombre + "\"? Esta acción no se puede deshacer.")) return;
+  limpiarMsg($("msg"));
+  try {
+    await api("admin_borrar", { id: s.comunidad_id });
+    await api("admin_resolver", { id: s.id, estado: "Atendida" });
+    await recargar();
+    mostrar($("msg"), "ok", "Comunidad eliminada y solicitud atendida: " + s.comunidad_nombre);
+  } catch (e) { manejarError(e); }
+}
+
+$("tab-com").addEventListener("click", () => cambiarVista("com"));
+$("tab-sol").addEventListener("click", () => cambiarVista("sol"));
+$("s-estado").addEventListener("change", pintarSol);
+$("s-actualizar").addEventListener("click", cargarSol);
+
 ["f-estado", "f-sede"].forEach(id => $(id).addEventListener("change", pintar));
 $("f-texto").addEventListener("input", pintar);
-$("actualizar").addEventListener("click", cargar);
-$("salir").addEventListener("click", () => { cerrarSesion(); filas = []; mostrarLogin(""); });
+$("actualizar").addEventListener("click", recargar);
+$("salir").addEventListener("click", () => { cerrarSesion(); filas = []; sols = []; mostrarLogin(""); });
 
 (async function iniciar() {
   try { cfg = await cargarConfig(); }

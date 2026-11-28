@@ -14,7 +14,7 @@ main { max-width:760px; margin:0 auto; padding:16px; }
 a { color:var(--enlace); }
 h2 { font-size:1.1rem; margin:22px 0 6px; }
 label { display:block; font-weight:600; margin:14px 0 4px; }
-input, select { width:100%; padding:10px; font-size:1rem; border:1px solid var(--borde); border-radius:8px; background:var(--fondo); color:var(--texto); }
+input, select, textarea { width:100%; font-family:inherit; padding:10px; font-size:1rem; border:1px solid var(--borde); border-radius:8px; background:var(--fondo); color:var(--texto); }
 button { font-size:1rem; padding:10px 14px; border-radius:8px; border:1px solid var(--borde); background:var(--tarjeta); color:var(--texto); cursor:pointer; }
 button.principal { background:var(--primario); color:var(--primario-texto); border-color:var(--primario); }
 button.peligro { color:var(--peligro); border-color:var(--peligro); }
@@ -45,3 +45,18 @@ dialog::backdrop { background:rgba(0,0,0,.5); }
 [hidden] { display:none !important; }
 
 .pie-version { text-align:center; color:var(--suave); font-size:.8rem; padding:8px 16px 24px; }
+
+textarea { resize:vertical; min-height:110px; }
+fieldset { border:1px solid var(--borde); border-radius:8px; padding:8px 12px 12px; margin:14px 0 0; }
+legend { font-weight:600; padding:0 6px; }
+.radio { display:flex; gap:8px; align-items:center; font-weight:400; margin:8px 0 0; }
+.radio input { width:auto; }
+.pestanas { display:flex; gap:8px; margin:12px 0; flex-wrap:wrap; }
+.pestanas button.activa { background:var(--primario); color:var(--primario-texto); border-color:var(--primario); }
+main.ancho { max-width:1100px; }
+.dos-col { display:grid; gap:20px; grid-template-columns:minmax(0, 1fr); }
+@media (min-width: 900px) {
+  .dos-col { grid-template-columns:minmax(0, 1fr) 360px; align-items:start; }
+  .col-mis { position:sticky; top:12px; }
+}
+.col-form h2:first-child, .col-mis h2:first-child { margin-top:0; }

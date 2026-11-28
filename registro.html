@@ -7,7 +7,7 @@
 <title>Registrar comunidad · Mapa Pastoral de Comunidades</title>
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
-<link rel="stylesheet" href="comun.css">
+<link rel="stylesheet" href="comun.css?v=2.0">
 </head>
 <body>
 <header class="sitio">
@@ -17,7 +17,7 @@
     <p>Mapa Pastoral de Comunidades · <a href="./">Volver al mapa</a> · <a href="privacidad.html">Privacidad</a></p>
   </div>
 </header>
-<main>
+<main class="ancho">
   <section id="paso-sesion">
     <p>Inicia sesión con tu cuenta de Gmail para registrar una comunidad. Google verifica tu correo y este no se publica en el mapa. El administrador revisará el registro antes de publicarlo.</p>
     <div id="btn-google" aria-label="Iniciar sesión con Google"></div>
@@ -27,14 +27,9 @@
   <section id="paso-form" hidden>
     <p class="sesion">Sesión: <strong id="quien"></strong> <button type="button" id="salir" class="enlace">Cerrar sesión</button></p>
 
-    <div id="msg-mis" class="msg" role="status"></div>
-    <section id="mis" hidden>
-      <h2>Mis comunidades registradas</h2>
-      <p class="ayuda">Estas son las comunidades registradas con tu correo. Si necesitas cambiar algo, elimínala y vuelve a registrarla más abajo.</p>
-      <div id="mis-lista"></div>
-    </section>
-
-    <h2>Registrar una comunidad nueva</h2>
+    <div class="dos-col">
+      <div class="col-form">
+        <h2>Registrar una comunidad nueva</h2>
     <form id="f" novalidate>
       <label for="nombre">Nombre de la comunidad</label>
       <input id="nombre" maxlength="80" autocomplete="off" required>
@@ -83,13 +78,25 @@
       <p id="faltan" class="ayuda" aria-live="polite"></p>
       <div id="msg" class="msg" role="status"></div>
     </form>
+      </div>
+
+      <aside class="col-mis">
+        <h2>Mis comunidades registradas</h2>
+        <div id="msg-mis" class="msg" role="status"></div>
+        <section id="mis" hidden>
+          <p class="ayuda">Estas son las comunidades registradas con tu correo. Si necesitas cambiar algo, elimínala y vuelve a registrarla en el formulario.</p>
+          <div id="mis-lista"></div>
+        </section>
+        <p id="mis-vacio" class="ayuda">Aún no has registrado comunidades con este correo.</p>
+      </aside>
+    </div>
   </section>
 </main>
 <footer class="pie-version" id="version"></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="comun.js"></script>
+<script src="comun.js?v=2.0"></script>
 <script>
 let cfg = null, selector = null, enviando = false;
 
@@ -140,6 +147,7 @@ async function cargarMias() {
     const cont = $("mis-lista");
     cont.textContent = "";
     $("mis").hidden = filas.length === 0;
+    $("mis-vacio").hidden = filas.length > 0;
     filas.forEach(f => {
       const aprobado = f.aprobado === "Sí";
       cont.append(el("div", { className: "tarjeta" },
@@ -175,6 +183,7 @@ function mostrarLogin(texto) {
   $("paso-form").hidden = true;
   $("paso-sesion").hidden = false;
   $("mis").hidden = true;
+  $("mis-vacio").hidden = false;
   if (texto) mostrar($("msg-sesion"), "error", texto);
 }
 

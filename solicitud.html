@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Solicitar revisión · Mapa Pastoral de Comunidades</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="comun.css?v=2.0">
+</head>
+<body>
+<header class="sitio">
+  <img class="logo" src="logo.svg" alt="Logo de la parroquia" width="44" height="44">
+  <div>
+    <h1>Solicitar revisión</h1>
+    <p>Mapa Pastoral de Comunidades · <a href="./">Volver al mapa</a> · <a href="privacidad.html">Privacidad</a></p>
+  </div>
+</header>
+<main>
+  <div id="msg-com" class="msg" role="alert"></div>
+
+  <section id="com" class="tarjeta" hidden>
+    <strong id="com-nombre"></strong>
+    <div id="com-detalle"></div>
+  </section>
+
+  <section id="paso-sesion" hidden>
+    <p>Para proteger los datos de la comunidad, inicia sesión con tu cuenta de Gmail. Tu solicitud no cambia nada por sí sola: el administrador la revisará.</p>
+    <div id="btn-google" aria-label="Iniciar sesión con Google"></div>
+    <div id="msg-sesion" class="msg" role="alert"></div>
+  </section>
+
+  <section id="paso-form" hidden>
+    <p class="sesion">Sesión: <strong id="quien"></strong> <button type="button" id="salir" class="enlace">Cerrar sesión</button></p>
+
+    <form id="f" novalidate>
+      <fieldset>
+        <legend>¿Qué deseas solicitar?</legend>
+        <label class="radio"><input type="radio" name="tipo" value="Modificar"> Modificar la comunidad</label>
+        <label class="radio"><input type="radio" name="tipo" value="Eliminar"> Eliminar la comunidad</label>
+      </fieldset>
+
+      <label for="motivo">Motivo</label>
+      <textarea id="motivo" rows="5" maxlength="500" placeholder="Describe qué debe cambiar (día, hora, lugar, encargado, ortografía…) o por qué debe eliminarse."></textarea>
+      <p class="ayuda"><span id="cont">0</span>/500 caracteres · mínimo 10</p>
+
+      <div class="check">
+        <input type="checkbox" id="acepto">
+        <label for="acepto">Acepto la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>: mi correo y este motivo se usan solo para que el administrador revise la solicitud.</label>
+      </div>
+
+      <button type="submit" id="enviar" class="principal" disabled>Enviar solicitud</button>
+      <p id="faltan" class="ayuda" aria-live="polite"></p>
+      <div id="msg" class="msg" role="status"></div>
+    </form>
+  </section>
+
+  <section id="listo" hidden>
+    <div class="msg ok" style="display:block">
+      En breve se pasará su solicitud a revisión por parte del administrador. Si desea que el cambio sea aprobado a la brevedad, comuníquese por WhatsApp al
+      <a href="https://wa.me/50364201566" target="_blank" rel="noopener">6420-1566</a>.
+    </div>
+    <p><a href="./">&larr; Volver al mapa</a></p>
+  </section>
+</main>
+<footer class="pie-version" id="version"></footer>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="comun.js?v=2.0"></script>
+<script>
+let comunidad = null, enviando = false;
+const idCom = new URLSearchParams(location.search).get("id") || "";
+
+function tipoElegido() {
+  const r = document.querySelector('input[name="tipo"]:checked');
+  return r ? r.value : "";
+}
+function faltantes() {
+  const f = [];
+  if (!tipoElegido()) f.push("elegir si deseas modificar o eliminar");
+  if ($("motivo").value.trim().length < 10) f.push("el motivo (mínimo 10 caracteres)");
+  if (!$("acepto").checked) f.push("aceptar la política de privacidad");
+  return f;
+}
+function actualizarBoton() {
+  const f = faltantes();
+  $("cont").textContent = $("motivo").value.length;
+  $("enviar").disabled = enviando || f.length > 0;
+  $("faltan").textContent = f.length ? "Para enviar falta: " + f.join(", ") + "." : "";
+}
+
+function mostrarLogin(texto) {
+  $("paso-form").hidden = true;
+  $("paso-sesion").hidden = false;
+  if (texto) mostrar($("msg-sesion"), "error", texto);
+}
+function alSesion() {
+  limpiarMsg($("msg-sesion"));
+  if (!ES_GMAIL.test(Auth.email)) {
+    cerrarSesion();
+    mostrar($("msg-sesion"), "error", "Usa una cuenta @gmail.com para enviar la solicitud.");
+    return;
+  }
+  $("paso-sesion").hidden = true;
+  $("paso-form").hidden = false;
+  $("quien").textContent = Auth.email;
+  actualizarBoton();
+}
+
+$("salir").addEventListener("click", () => { cerrarSesion(); limpiarMsg($("msg")); mostrarLogin(""); });
+$("f").addEventListener("input", actualizarBoton);
+$("f").addEventListener("change", actualizarBoton);
+
+$("f").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const m = $("msg");
+  limpiarMsg(m);
+  if (faltantes().length) { actualizarBoton(); return; }
+  const btn = $("enviar");
+  enviando = true; btn.disabled = true; btn.textContent = "Enviando…";
+  try {
+    await api("solicitar", { comunidad_id: idCom, tipo: tipoElegido(), motivo: $("motivo").value.trim() });
+    $("paso-form").hidden = true;
+    $("listo").hidden = false;
+  } catch (e) {
+    if (e.sesion) { cerrarSesion(); mostrarLogin("Tu sesión venció. Inicia sesión de nuevo."); }
+    else mostrar(m, "error", e.message);
+  } finally {
+    enviando = false; btn.textContent = "Enviar solicitud"; actualizarBoton();
+  }
+});
+
+(async function iniciar() {
+  let j;
+  try {
+    const r = await fetch(API_URL + "?action=publico", { cache: "no-store" });
+    j = await r.json();
+  } catch (e) {
+    mostrar($("msg-com"), "error", "No se pudo conectar con el servidor. Intenta más tarde.");
+    return;
+  }
+  comunidad = (j.puntos || []).find(p => p.id === idCom);
+  if (!comunidad) {
+    mostrar($("msg-com"), "error", "No se encontró la comunidad. Vuelve al mapa y entra desde el enlace de su ventana de información.");
+    return;
+  }
+  $("com-nombre").textContent = comunidad.nombre;
+  $("com-detalle").textContent = comunidad.sede + " · " + comunidad.dia + ", " + hora12(comunidad.hora);
+  $("com").hidden = false;
+  $("paso-sesion").hidden = false;
+  iniciarGoogle("btn-google", alSesion).catch(e => mostrar($("msg-sesion"), "error", e.message));
+})();
+</script>
+</body>
+</html>
