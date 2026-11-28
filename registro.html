@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registrar comunidad · Mapa Pastoral de Comunidades</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="comun.css">
+</head>
+<body>
+<header class="sitio">
+  <h1>Registrar comunidad</h1>
+  <p>Mapa Pastoral de Comunidades · <a href="./">Volver al mapa</a> · <a href="privacidad.html">Privacidad</a></p>
+</header>
+<main>
+  <section id="paso-sesion">
+    <p>Inicia sesión con tu cuenta de Gmail para registrar una comunidad. Google verifica tu correo y este no se publica en el mapa. El administrador revisará el registro antes de publicarlo.</p>
+    <div id="btn-google" aria-label="Iniciar sesión con Google"></div>
+    <div id="msg-sesion" class="msg" role="alert"></div>
+  </section>
+
+  <section id="paso-form" hidden>
+    <p class="sesion">Sesión: <strong id="quien"></strong> <button type="button" id="salir" class="enlace">Cerrar sesión</button></p>
+
+    <form id="f" novalidate>
+      <label for="nombre">Nombre de la comunidad</label>
+      <input id="nombre" maxlength="80" autocomplete="off" required>
+
+      <div class="fila">
+        <div>
+          <label for="dia">Día de reunión</label>
+          <select id="dia" required></select>
+        </div>
+        <div>
+          <label for="hora">Hora de reunión</label>
+          <input id="hora" type="time" step="300" required>
+        </div>
+      </div>
+
+      <label for="encargado">Hno Encargado</label>
+      <input id="encargado" maxlength="80" autocomplete="off" required>
+
+      <label for="sede">Sede</label>
+      <select id="sede" required></select>
+
+      <label>Ubicación de la comunidad</label>
+      <p class="ayuda">Toca el mapa para marcar el punto, arrastra el marcador para ajustarlo, o usa tu ubicación actual (si estás en la comunidad).</p>
+      <button type="button" id="btn-ubic">📍 Usar mi ubicación actual</button>
+      <div id="mapa-sel" class="mapa-sel"></div>
+      <p id="coords" class="coords"></p>
+
+      <div class="check">
+        <input type="checkbox" id="acepto">
+        <label for="acepto">Acepto la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>: mi correo se usa solo para identificar este registro y no se publica.</label>
+      </div>
+
+      <button type="submit" id="enviar" class="principal">Enviar registro</button>
+      <div id="msg" class="msg" role="status"></div>
+    </form>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="comun.js"></script>
+<script>
+let cfg = null, selector = null;
+
+function mostrarForm() {
+  $("paso-sesion").hidden = true;
+  $("paso-form").hidden = false;
+  $("quien").textContent = Auth.email;
+  if (!selector) {
+    selector = crearSelectorMapa("mapa-sel", cfg, (v, prec) => {
+      const t = textoUbicacion(v, prec, cfg);
+      const c = $("coords");
+      c.textContent = t.texto;
+      c.style.color = t.tipo === "error" ? "var(--peligro)" : t.tipo === "aviso" ? "var(--aviso)" : "";
+    });
+    selector.limpiar();
+  }
+  setTimeout(() => selector.mapa.invalidateSize(), 100);
+}
+
+function mostrarLogin(texto) {
+  $("paso-form").hidden = true;
+  $("paso-sesion").hidden = false;
+  if (texto) mostrar($("msg-sesion"), "error", texto);
+}
+
+function alSesion() {
+  limpiarMsg($("msg-sesion"));
+  if (!/@gmail\.com$/i.test(Auth.email)) {
+    cerrarSesion();
+    mostrar($("msg-sesion"), "error", "Usa una cuenta @gmail.com para registrar una comunidad.");
+    return;
+  }
+  mostrarForm();
+}
+
+$("salir").addEventListener("click", () => { cerrarSesion(); limpiarMsg($("msg")); mostrarLogin(""); });
+$("btn-ubic").addEventListener("click", () => {
+  limpiarMsg($("msg"));
+  selector.usarUbicacion(texto => mostrar($("msg"), "aviso", texto));
+});
+
+$("f").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const m = $("msg");
+  limpiarMsg(m);
+  const v = selector.valor();
+  const datos = {
+    nombre: $("nombre").value.trim(), dia: $("dia").value, hora: $("hora").value,
+    encargado: $("encargado").value.trim(), sede: $("sede").value,
+    lat: v ? v.lat : NaN, lng: v ? v.lng : NaN
+  };
+  const error = validar(datos, cfg);
+  if (error) { mostrar(m, "error", error); return; }
+  if (!$("acepto").checked) { mostrar(m, "error", "Debes aceptar la política de privacidad."); return; }
+  const btn = $("enviar");
+  btn.disabled = true; btn.textContent = "Enviando…";
+  try {
+    await api("registrar", datos);
+    mostrar(m, "ok", "Registro enviado. Quedará pendiente hasta que el administrador lo apruebe; después aparecerá en el mapa.");
+    $("f").reset();
+    selector.limpiar();
+  } catch (e) {
+    if (e.sesion) { cerrarSesion(); mostrarLogin("Tu sesión venció. Inicia sesión de nuevo y vuelve a enviar."); }
+    else mostrar(m, "error", e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = "Enviar registro";
+  }
+});
+
+(async function iniciar() {
+  try { cfg = await cargarConfig(); }
+  catch (e) { mostrar($("msg-sesion"), "error", "No se pudo conectar con el servidor. Intenta más tarde."); return; }
+  llenarSelect($("dia"), cfg.dias, "Selecciona el día");
+  llenarSelect($("sede"), cfg.sedes, "Selecciona la sede");
+  iniciarGoogle("btn-google", alSesion).catch(e => mostrar($("msg-sesion"), "error", e.message));
+})();
+</script>
+</body>
+</html>

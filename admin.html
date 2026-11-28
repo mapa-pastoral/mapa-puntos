@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Administración · Mapa Pastoral de Comunidades</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="comun.css">
+</head>
+<body>
+<header class="sitio">
+  <h1>Administración</h1>
+  <p>Mapa Pastoral de Comunidades · <a href="./">Ver mapa</a></p>
+</header>
+<main>
+  <section id="paso-sesion">
+    <p>Acceso solo para el administrador. Inicia sesión con tu cuenta de Google.</p>
+    <div id="btn-google"></div>
+    <div id="msg-sesion" class="msg" role="alert"></div>
+  </section>
+
+  <section id="panel" hidden>
+    <p class="sesion">Administrador: <strong id="quien"></strong> <button type="button" id="salir" class="enlace">Cerrar sesión</button></p>
+    <div class="fila">
+      <select id="f-estado" aria-label="Estado">
+        <option value="pend">Pendientes</option>
+        <option value="ok">Aprobados</option>
+        <option value="todos">Todos</option>
+      </select>
+      <select id="f-sede" aria-label="Sede"></select>
+      <input id="f-texto" type="search" placeholder="Buscar nombre, encargado o correo" aria-label="Buscar">
+      <button type="button" id="actualizar">Actualizar</button>
+    </div>
+    <p id="contador" class="ayuda"></p>
+    <div id="msg" class="msg" role="status"></div>
+    <div id="lista"></div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <form id="f-edit" novalidate>
+    <h2 style="margin-top:0">Editar registro</h2>
+    <label for="e-nombre">Nombre de la comunidad</label>
+    <input id="e-nombre" maxlength="80" autocomplete="off">
+    <div class="fila">
+      <div><label for="e-dia">Día</label><select id="e-dia"></select></div>
+      <div><label for="e-hora">Hora</label><input id="e-hora" type="time" step="300"></div>
+    </div>
+    <label for="e-encargado">Hno Encargado</label>
+    <input id="e-encargado" maxlength="80" autocomplete="off">
+    <label for="e-sede">Sede</label>
+    <select id="e-sede"></select>
+    <label for="e-aprobado">Estado</label>
+    <select id="e-aprobado"><option value="Pendiente">Pendiente</option><option value="Sí">Aprobado</option></select>
+    <label>Ubicación</label>
+    <div id="mapa-edit" class="mapa-sel"></div>
+    <p id="e-coords" class="coords"></p>
+    <div id="msg-edit" class="msg" role="alert"></div>
+    <div class="acciones">
+      <button type="submit" id="e-guardar" class="principal">Guardar cambios</button>
+      <button type="button" id="e-cancelar">Cancelar</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="comun.js"></script>
+<script>
+let cfg = null, filas = [], selector = null, editando = null;
+
+function mostrarLogin(texto) {
+  $("panel").hidden = true;
+  $("paso-sesion").hidden = false;
+  if (texto) mostrar($("msg-sesion"), "error", texto);
+}
+function manejarError(e, destino) {
+  if (e.sesion) { cerrarSesion(); mostrarLogin("Tu sesión venció o no es válida. Inicia sesión de nuevo."); }
+  else mostrar(destino || $("msg"), "error", e.message);
+}
+
+async function alSesion() {
+  limpiarMsg($("msg-sesion"));
+  try {
+    const r = await api("sesion");
+    if (!r.admin) {
+      cerrarSesion();
+      mostrar($("msg-sesion"), "error", "La cuenta " + r.email + " no tiene acceso de administrador.");
+      return;
+    }
+    $("paso-sesion").hidden = true;
+    $("panel").hidden = false;
+    $("quien").textContent = r.email;
+    cargar();
+  } catch (e) { manejarError(e, $("msg-sesion")); }
+}
+
+async function cargar() {
+  limpiarMsg($("msg"));
+  try { const r = await api("admin_listar"); filas = r.filas || []; pintar(); }
+  catch (e) { manejarError(e); }
+}
+
+function pintar() {
+  const est = $("f-estado").value, sede = $("f-sede").value;
+  const q = $("f-texto").value.trim().toLowerCase();
+  const lista = filas.filter(f =>
+    (est === "todos" || (est === "ok" ? f.aprobado === "Sí" : f.aprobado !== "Sí")) &&
+    (!sede || f.sede === sede) &&
+    (!q || [f.nombre, f.encargado, f.correo].join(" ").toLowerCase().includes(q))
+  ).sort((a, b) => String(b.modificado).localeCompare(String(a.modificado)));
+
+  const pend = filas.filter(f => f.aprobado !== "Sí").length;
+  $("contador").textContent = "Pendientes: " + pend + " · Aprobados: " + (filas.length - pend) + " · Mostrando: " + lista.length;
+
+  const cont = $("lista");
+  cont.textContent = "";
+  if (!lista.length) { cont.append(el("p", { className: "ayuda", textContent: "No hay registros con este filtro." })); return; }
+  lista.forEach(f => {
+    const aprobado = f.aprobado === "Sí";
+    const acciones = el("div", { className: "acciones" });
+    if (!aprobado) acciones.append(el("button", { type: "button", className: "principal", textContent: "Aprobar", onclick: () => aprobar(f) }));
+    acciones.append(
+      el("button", { type: "button", textContent: "Editar", onclick: () => abrirEdicion(f) }),
+      el("button", { type: "button", className: "peligro", textContent: "Borrar", onclick: () => borrar(f) }),
+      el("a", { href: "https://www.google.com/maps?q=" + encodeURIComponent(f.lat + "," + f.lng), target: "_blank", rel: "noopener", textContent: "Ver en mapa" })
+    );
+    cont.append(el("div", { className: "tarjeta" },
+      el("div", { className: "fila" },
+        el("strong", { textContent: f.nombre }),
+        el("span", { className: "badge " + (aprobado ? "ok" : "pend"), textContent: aprobado ? "Aprobado" : "Pendiente" })),
+      el("div", { textContent: f.dia + " " + f.hora + " · " + f.sede }),
+      el("div", { className: "ayuda", textContent: "Encargado: " + f.encargado }),
+      el("div", { className: "ayuda", textContent: "Correo: " + f.correo + " · Modificado: " + f.modificado }),
+      acciones));
+  });
+}
+
+async function guardarFila(d, destino) {
+  await api("admin_guardar", {
+    id: d.id, nombre: d.nombre, dia: d.dia, hora: d.hora, encargado: d.encargado,
+    sede: d.sede, lat: d.lat, lng: d.lng, aprobado: d.aprobado
+  });
+}
+
+async function aprobar(f) {
+  limpiarMsg($("msg"));
+  try { await guardarFila(Object.assign({}, f, { aprobado: "Sí" })); await cargar(); mostrar($("msg"), "ok", "Aprobado: " + f.nombre); }
+  catch (e) { manejarError(e); }
+}
+
+async function borrar(f) {
+  if (!confirm("¿Borrar \"" + f.nombre + "\"? Esta acción no se puede deshacer.")) return;
+  limpiarMsg($("msg"));
+  try { await api("admin_borrar", { id: f.id }); await cargar(); mostrar($("msg"), "ok", "Borrado: " + f.nombre); }
+  catch (e) { manejarError(e); }
+}
+
+function abrirEdicion(f) {
+  editando = f;
+  limpiarMsg($("msg-edit"));
+  $("e-nombre").value = f.nombre; $("e-dia").value = f.dia; $("e-hora").value = f.hora;
+  $("e-encargado").value = f.encargado; $("e-sede").value = f.sede;
+  $("e-aprobado").value = f.aprobado === "Sí" ? "Sí" : "Pendiente";
+  $("dlg").showModal();
+  if (!selector) {
+    selector = crearSelectorMapa("mapa-edit", cfg, (v, prec) => {
+      const t = textoUbicacion(v, prec, cfg);
+      $("e-coords").textContent = t.texto;
+      $("e-coords").style.color = t.tipo === "error" ? "var(--peligro)" : "";
+    });
+  }
+  setTimeout(() => {
+    selector.mapa.invalidateSize();
+    if (isFinite(f.lat) && isFinite(f.lng)) { selector.poner(f.lat, f.lng, null); selector.mapa.setView([f.lat, f.lng], 16); }
+    else selector.limpiar();
+  }, 150);
+}
+
+$("e-cancelar").addEventListener("click", () => $("dlg").close());
+$("f-edit").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const m = $("msg-edit");
+  limpiarMsg(m);
+  const v = selector.valor();
+  const d = {
+    id: editando.id, nombre: $("e-nombre").value.trim(), dia: $("e-dia").value, hora: $("e-hora").value,
+    encargado: $("e-encargado").value.trim(), sede: $("e-sede").value, aprobado: $("e-aprobado").value,
+    lat: v ? v.lat : NaN, lng: v ? v.lng : NaN
+  };
+  const error = validar(d, cfg);
+  if (error) { mostrar(m, "error", error); return; }
+  const b = $("e-guardar");
+  b.disabled = true;
+  try { await guardarFila(d); $("dlg").close(); await cargar(); mostrar($("msg"), "ok", "Cambios guardados: " + d.nombre); }
+  catch (e) {
+    if (e.sesion) { $("dlg").close(); manejarError(e); } else mostrar(m, "error", e.message);
+  } finally { b.disabled = false; }
+});
+
+["f-estado", "f-sede"].forEach(id => $(id).addEventListener("change", pintar));
+$("f-texto").addEventListener("input", pintar);
+$("actualizar").addEventListener("click", cargar);
+$("salir").addEventListener("click", () => { cerrarSesion(); filas = []; mostrarLogin(""); });
+
+(async function iniciar() {
+  try { cfg = await cargarConfig(); }
+  catch (e) { mostrar($("msg-sesion"), "error", "No se pudo conectar con el servidor. Intenta más tarde."); return; }
+  llenarSelect($("f-sede"), cfg.sedes, "Todas las sedes");
+  llenarSelect($("e-dia"), cfg.dias, "Selecciona el día");
+  llenarSelect($("e-sede"), cfg.sedes, "Selecciona la sede");
+  iniciarGoogle("btn-google", alSesion).catch(e => mostrar($("msg-sesion"), "error", e.message));
+})();
+</script>
+</body>
+</html>
