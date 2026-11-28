@@ -6,7 +6,8 @@
 }
 * { box-sizing: border-box; }
 body { margin:0; background:var(--fondo); color:var(--texto); font-family:system-ui,sans-serif; line-height:1.5; }
-header.sitio { padding:12px 16px; border-bottom:1px solid var(--borde); }
+header.sitio { padding:12px 16px; border-bottom:1px solid var(--borde); display:flex; align-items:center; gap:12px; }
+header.sitio .logo { width:44px; height:44px; flex:0 0 auto; border-radius:10px; }
 header.sitio h1 { font-size:1.25rem; margin:0; }
 header.sitio p { margin:2px 0 0; color:var(--suave); font-size:.9rem; }
 main { max-width:760px; margin:0 auto; padding:16px; }

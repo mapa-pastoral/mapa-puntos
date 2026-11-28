@@ -4,11 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mapa Pastoral de Comunidades</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   html, body { height: 100%; margin: 0; font-family: system-ui, sans-serif; }
   body { display: flex; flex-direction: column; }
-  #cabecera { background: #fff; color: #222; padding: 8px 14px; border-bottom: 1px solid #d0d7de; }
+  #cabecera { background: #fff; color: #222; padding: 8px 14px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #d0d7de; }
+  #cabecera .logo { width: 40px; height: 40px; flex: 0 0 auto; border-radius: 8px; }
   #cabecera h1 { font-size: 1.05rem; margin: 0; }
   #cabecera p { font-size: .85rem; margin: 2px 0 0; color: #444; line-height: 1.35; }
   #cabecera a { color: #0b5cad; }
@@ -49,36 +51,38 @@
 </head>
 <body>
 <header id="cabecera">
-  <h1>Mapa Pastoral de Comunidades</h1>
-  <p>Consulta la ubicación, el día y la hora de reunión de las comunidades y cómo llegar a ellas.
-     <a href="privacidad.html">Política de privacidad</a></p>
+  <img class="logo" src="logo.svg" alt="Logo de la parroquia" width="40" height="40">
+  <div>
+    <h1>Mapa Pastoral de Comunidades</h1>
+    <p>Consulta la ubicación, el día y la hora de reunión de las comunidades y cómo llegar a ellas.
+       <a href="registro.html">Registrar mi comunidad</a> · <a href="privacidad.html">Política de privacidad</a></p>
+  </div>
 </header>
 <div id="map"></div>
 <div id="estado" role="status"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 <!-- CAMBIAR: reemplaza comunidadsangabriel por el código que elijas en goatcounter.com (único lugar) -->
 <script data-goatcounter="https://comunidadsangabriel.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 <script>
-const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ-OBvvzV18MzUJNvRDnZhaRYsnxkrnoajlEUbWhE2XXhaInnBI3rlcyKsaHsbGO2U63B1GCiLy0Dxz/pub?gid=1365751325&single=true&output=csv";
+const API_URL = "https://script.google.com/macros/s/AKfycbxUqjgab5H9xYWI-JRoKKKU3auKQnHVq3tG7AuDdaEgf9nDYbNCZN9AaUwetmZi1-M4/exec";
 
 // CAMBIAR: coordenadas del centro [latitud, longitud]
 const CENTRO = [13.8020933495794, -89.1656978691486];
 const RADIO_KM = 3;
 
-// Tipos de punto: la "etiqueta" debe coincidir con las opciones del Form
-const TIPOS = {
-  comunidad: { etiqueta: "Comunidad SVC", emoji: "🏘️", color: "#1f6fb5" },
-  escuela:   { etiqueta: "Comunidad SG",  emoji: "🏘️", color: "#d98200" },
-  salud:     { etiqueta: "Comunidad SSF", emoji: "🏘️", color: "#d33a3a" },
-  otro2:     { etiqueta: "Comunidad SSN", emoji: "🏘️", color: "#297a25" },
-  otro:      { etiqueta: "Comunidad SST", emoji: "🏘️", color: "#6f6b73" },
-  iglesia:   { etiqueta: "Iglesia",       emoji: "⛪",  color: "#ffffff" }
+// Estilo por sede (el nombre debe coincidir con la lista de sedes del registro)
+const SEDES = {
+  "Virgen del Carmen":     { emoji: "🏘️", color: "#1f6fb5" },
+  "Virgen de Guadalupe":   { emoji: "🏘️", color: "#d98200" },
+  "Sagrada Familia":       { emoji: "🏘️", color: "#d33a3a" },
+  "Inmaculada Concepción": { emoji: "🏘️", color: "#297a25" },
+  "Santa Teresa":          { emoji: "🏘️", color: "#6f6b73" },
+  "Renovación":            { emoji: "🏘️", color: "#7b4fb3" },
+  "Templo":                { emoji: "⛪",  color: "#ffffff" }
 };
-const TIPO_SIN_DATO = "comunidad"; // puntos sin columna "tipo"
-// Para valores del Form que no coinciden con ninguna etiqueta (no sale en la leyenda)
-const TIPO_DESCONOCIDO = { etiqueta: "Sin clasificar", emoji: "📍", color: "#9aa0a6" };
+// Sede que no coincide con ninguna de la lista (no sale en la leyenda)
+const SEDE_DESCONOCIDA = { emoji: "📍", color: "#9aa0a6" };
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g,
   c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -100,11 +104,14 @@ document.addEventListener("click", e => {
   if (a) evento(a.dataset.ev, a.dataset.t);
 });
 
-const PORETIQUETA = {};
-Object.entries(TIPOS).forEach(([k, t]) => { PORETIQUETA[norm(t.etiqueta)] = k; });
-function tipoDe(valor) {
-  if (!norm(valor)) return TIPOS[TIPO_SIN_DATO];
-  return TIPOS[PORETIQUETA[norm(valor)]] || TIPO_DESCONOCIDO;
+const PORNORM = {};
+Object.keys(SEDES).forEach(k => { PORNORM[norm(k)] = k; });
+const estiloSede = sede => SEDES[PORNORM[norm(sede)]] || SEDE_DESCONOCIDA;
+function hora12(h) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(h || "").trim());
+  if (!m) return String(h || "");
+  const hh = parseInt(m[1], 10);
+  return (hh % 12 || 12) + ":" + m[2] + (hh >= 12 ? " p. m." : " a. m.");
 }
 function icono(t) {
   return L.divIcon({
@@ -116,6 +123,7 @@ function icono(t) {
 
 const estado = document.getElementById("estado");
 function aviso(msg) { estado.textContent = msg; estado.style.display = "block"; }
+function ocultarAviso() { estado.style.display = "none"; }
 
 const map = L.map("map").setView(CENTRO, 12);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
@@ -127,34 +135,36 @@ map.fitBounds(circulo.getBounds());
 const leyenda = L.control({ position: "bottomleft" });
 leyenda.onAdd = () => {
   const d = L.DomUtil.create("div", "leyenda");
-  d.innerHTML = Object.values(TIPOS).map(t =>
-    `<div><span class="dot" style="background:${t.color}"></span>${t.emoji} ${t.etiqueta}</div>`).join("");
+  d.innerHTML = Object.entries(SEDES).map(([nombre, t]) =>
+    `<div><span class="dot" style="background:${t.color}"></span>${t.emoji} ${nombre}</div>`).join("");
   return d;
 };
 leyenda.addTo(map);
 
-Papa.parse(CSV_URL, {
-  download: true, header: true, skipEmptyLines: true,
-  complete: ({ data }) => {
+aviso("Cargando comunidades…");
+fetch(API_URL + "?action=publico", { cache: "no-store" })
+  .then(r => r.json())
+  .then(j => {
+    if (!j.ok) throw new Error("respuesta no válida");
     let n = 0;
-    data.forEach(p => {
+    (j.puntos || []).forEach(p => {
       const lat = num(p.lat), lng = num(p.lng);
       if (isNaN(lat) || isNaN(lng)) return;
       const d = map.distance(CENTRO, [lat, lng]) / 1000;
       if (d > RADIO_KM) return;
-      const t = tipoDe(p.tipo);
+      const t = estiloSede(p.sede);
       const id = slug(p.nombre);
       const m = L.marker([lat, lng], { icon: icono(t) }).addTo(map).bindPopup(
-        `<b>${esc(p.nombre)}</b><br>${t.emoji} ${t.etiqueta}<br>${esc(p.desc)}<br>${d.toFixed(1)} km del centro<br>` +
+        `<b>${esc(p.nombre)}</b><br>${t.emoji} ${esc(p.sede)}<br>Reunión: ${esc(p.dia)}, ${esc(hora12(p.hora))}<br>` +
+        `Encargado: ${esc(p.encargado)}<br>${d.toFixed(1)} km del centro<br>` +
         `<a href="https://www.google.com/maps/dir/?api=1&amp;destination=${lat},${lng}&amp;travelmode=driving" target="_blank" rel="noopener" data-ev="llegar-maps/${id}" data-t="Cómo llegar (Google Maps): ${esc(p.nombre)}">🚗 Cómo llegar</a> · ` +
         `<a href="https://waze.com/ul?ll=${lat},${lng}&amp;navigate=yes" target="_blank" rel="noopener" data-ev="llegar-waze/${id}" data-t="Cómo llegar (Waze): ${esc(p.nombre)}">Waze</a>`);
       m.on("popupopen", () => evento("punto/" + id, "Punto consultado: " + p.nombre));
       n++;
     });
-    if (n === 0) aviso("Aún no hay puntos publicados.");
-  },
-  error: () => aviso("No se pudieron cargar los puntos. Intenta de nuevo más tarde.")
-});
+    if (n === 0) aviso("Aún no hay comunidades publicadas."); else ocultarAviso();
+  })
+  .catch(() => aviso("No se pudieron cargar las comunidades. Intenta de nuevo más tarde."));
 
 // ===== Botón "Mi ubicación" =====
 // Zona aproximada: sector (N, NE, E...) + franja de distancia al centro. No se envían coordenadas.
@@ -240,8 +250,8 @@ contarVisitas();
 
 // ===== Versión de la página =====
 // Sube VERSION cada vez que cambies el archivo. La fecha y hora se leen solas del servidor.
-const VERSION = "v1.4";
-const FECHA_RESPALDO = "2026-11-28 12:19"; // hora de El Salvador cuando se generó este archivo
+const VERSION = "v1.6";
+const FECHA_RESPALDO = "2026-11-28 13:07"; // hora de El Salvador cuando se generó este archivo
 function fechaPublicacion() {
   const lm = new Date(document.lastModified);
   // Si el servidor no envía fecha, el navegador devuelve "ahora": en ese caso se usa la de respaldo

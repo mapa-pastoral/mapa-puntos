@@ -4,13 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Registrar comunidad · Mapa Pastoral de Comunidades</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <link rel="stylesheet" href="comun.css">
 </head>
 <body>
 <header class="sitio">
-  <h1>Registrar comunidad</h1>
-  <p>Mapa Pastoral de Comunidades · <a href="./">Volver al mapa</a> · <a href="privacidad.html">Privacidad</a></p>
+  <img class="logo" src="logo.svg" alt="Logo de la parroquia" width="44" height="44">
+  <div>
+    <h1>Registrar comunidad</h1>
+    <p>Mapa Pastoral de Comunidades · <a href="./">Volver al mapa</a> · <a href="privacidad.html">Privacidad</a></p>
+  </div>
 </header>
 <main>
   <section id="paso-sesion">
@@ -51,10 +55,11 @@
 
       <div class="check">
         <input type="checkbox" id="acepto">
-        <label for="acepto">Acepto la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>: mi correo se usa solo para identificar este registro y no se publica.</label>
+        <label for="acepto">Acepto la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>. Entiendo que, una vez aprobado, se publicarán en el mapa el nombre de la comunidad, día, hora, Hno Encargado, sede y ubicación (confirmo que el Hno Encargado está de acuerdo). Mi correo no se publica.</label>
       </div>
 
-      <button type="submit" id="enviar" class="principal">Enviar registro</button>
+      <button type="submit" id="enviar" class="principal" disabled>Enviar registro</button>
+      <p id="faltan" class="ayuda" aria-live="polite"></p>
       <div id="msg" class="msg" role="status"></div>
     </form>
   </section>
@@ -64,7 +69,27 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="comun.js"></script>
 <script>
-let cfg = null, selector = null;
+let cfg = null, selector = null, enviando = false;
+
+// Lista de lo que falta para poder enviar (el servidor vuelve a validar todo)
+function faltantes() {
+  const f = [];
+  if ($("nombre").value.trim().length < 3) f.push("nombre de la comunidad");
+  if (!$("dia").value) f.push("día de reunión");
+  if (!$("hora").value) f.push("hora de reunión");
+  if ($("encargado").value.trim().length < 3) f.push("Hno Encargado");
+  if (!$("sede").value) f.push("sede");
+  const v = selector ? selector.valor() : null;
+  if (!v) f.push("ubicación en el mapa");
+  else if (distanciaKm(cfg.centro, [v.lat, v.lng]) > cfg.radioKm) f.push("ubicación dentro de " + cfg.radioKm + " km del centro");
+  if (!$("acepto").checked) f.push("aceptar la política de privacidad");
+  return f;
+}
+function actualizarBoton() {
+  const f = faltantes();
+  $("enviar").disabled = enviando || f.length > 0;
+  $("faltan").textContent = f.length ? "Para enviar falta: " + f.join(", ") + "." : "";
+}
 
 function mostrarForm() {
   $("paso-sesion").hidden = true;
@@ -76,6 +101,7 @@ function mostrarForm() {
       const c = $("coords");
       c.textContent = t.texto;
       c.style.color = t.tipo === "error" ? "var(--peligro)" : t.tipo === "aviso" ? "var(--aviso)" : "";
+      actualizarBoton();
     });
     selector.limpiar();
   }
@@ -98,6 +124,8 @@ function alSesion() {
   mostrarForm();
 }
 
+$("f").addEventListener("input", actualizarBoton);
+$("f").addEventListener("change", actualizarBoton);
 $("salir").addEventListener("click", () => { cerrarSesion(); limpiarMsg($("msg")); mostrarLogin(""); });
 $("btn-ubic").addEventListener("click", () => {
   limpiarMsg($("msg"));
@@ -118,17 +146,18 @@ $("f").addEventListener("submit", async ev => {
   if (error) { mostrar(m, "error", error); return; }
   if (!$("acepto").checked) { mostrar(m, "error", "Debes aceptar la política de privacidad."); return; }
   const btn = $("enviar");
-  btn.disabled = true; btn.textContent = "Enviando…";
+  enviando = true; btn.disabled = true; btn.textContent = "Enviando…";
   try {
     await api("registrar", datos);
     mostrar(m, "ok", "Registro enviado. Quedará pendiente hasta que el administrador lo apruebe; después aparecerá en el mapa.");
     $("f").reset();
     selector.limpiar();
+    actualizarBoton();
   } catch (e) {
     if (e.sesion) { cerrarSesion(); mostrarLogin("Tu sesión venció. Inicia sesión de nuevo y vuelve a enviar."); }
     else mostrar(m, "error", e.message);
   } finally {
-    btn.disabled = false; btn.textContent = "Enviar registro";
+    enviando = false; btn.textContent = "Enviar registro"; actualizarBoton();
   }
 });
 
